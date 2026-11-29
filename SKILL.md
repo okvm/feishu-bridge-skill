@@ -24,6 +24,14 @@ was down (Feishu never redelivers WebSocket events). A health hook
 reinstalls the systemd unit and restarts the bridge when the sandbox
 or VM wipes `/etc`.
 
+Attachments work both ways: incoming images, files, video, audio and
+rich text are downloaded to `state/incoming_attachments/<message_id>/`
+and listed in the inbox record, so the replying agent can see them;
+a reply may carry `attachments` in its outbox file and the bridge
+sends them after the text. Attachments go over plain REST with a
+tenant token, never through the SDK — and mp4 video must be sent as
+`media`, not `file` (Feishu error 230055).
+
 ## Install (one command)
 
 ```bash

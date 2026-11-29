@@ -74,6 +74,15 @@
 - 扫码返回的 `user_info` 里有扫码用户的 open_id 和租户品牌。open_id 可以直接写进 `allowed_sender_open_ids`。品牌是 `feishu` 还是 `lark` 决定了用 `open.feishu.cn` 还是 `open.larksuite.com`。
 - 二维码和验证链接一次有效。只在和用户的一对一聊天里展示二维码图片，绝不发到群里或公开处。
 
+## 附件收发，2026-11-29
+
+- 附件不走 SDK，走 REST + tenant token。token 取自 POST `/open-apis/auth/v3/tenant_access_token/internal`，进程内缓存，到过期前 300 秒刷新。
+- 收：image 取 `image_key`，file/media/audio 取 `file_key` + `file_name`，post 取正文加里面的图片；下载走 GET `/open-apis/im/v1/messages/{message_id}/resources/{file_key}?type=image|file`，落盘到 `state/incoming_attachments/<message_id>/`，inbox 记录里加 `attachments` 和 `attachment_errors`。下载失败只记错误，不拦消息本身。
+- 发：outbox 文件里加 `attachments: [{"type": "file"|"image"|"video", "path": ...}]`，桥先发文字再逐个发附件。图片 POST `/open-apis/im/v1/images`（`image_type=message`）取 `image_key`；文件 POST `/open-apis/im/v1/files`，`file_type` 按后缀映射（mp4/pdf/doc/xls/ppt，其他用 `stream`）取 `file_key`；发消息 POST `/open-apis/im/v1/messages?receive_id_type=chat_id`。
+- mp4 必须用 `msg_type: media` 发，用 `file` 发飞书报 230055。
+- 60 秒轮询补漏也要走同样逻辑。下载之前先按 `inbox/`/`done/` 去重，不然每 60 秒重复下载一次已处理的附件。
+- `proxy.env` 会过期。代理凭据会轮换：2026-11-29 实测 14:58 生成的 `proxy.env`，稍后拿它建连接就报 407，而当时 shell 环境里的凭据是好的。重启桥之前先跑 `ensure-running.sh` 刷新 `proxy.env`，不要直接 `systemctl restart`，也不要打印 `proxy.env`。
+
 ## 发送细节
 
 - 回复超过 3500 字要分片。分片点优先选换行，找不到换行就硬切。每片的 UUID 用 `uuid5` 按消息 ID 和分片号生成，确定性去重。

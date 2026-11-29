@@ -14,11 +14,28 @@ bot, an agent answers, and the answer goes back to Feishu.
    `state/history/<chat_id>.jsonl` as `{"ts", "role", "text"}`.
    A polling thread (`poll_loop`, every 60s) re-lists recent
    messages for each chat with a history file and queues any user
-   text message from the last 24h that has no later app reply and is
+   message from the last 24h that has no later app reply and is
    not already in `inbox/` or `done/` — this recovers messages sent
    while the WebSocket was down, which Feishu never redelivers.
-   Same filters as the live path (text only, allowlist, group
-   @mention rule via `state/chat_meta.json`, learned from events).
+   Same filters as the live path (allowlist, group @mention rule
+   via `state/chat_meta.json`, learned from events). Text and
+   attachments alike.
+   Attachments (image, file, video/media, audio, post) are received
+   as well as text: the content is parsed (image_key / file_key /
+   file_name / post body + embedded images) and downloaded over
+   plain REST with a tenant_access_token (cached, refreshed 300s
+   before expiry) to `state/incoming_attachments/<message_id>/`.
+   The inbox record lists them under `attachments` and any failure
+   under `attachment_errors`. The poller checks `inbox/`/`done/`
+   before downloading, so it never re-downloads a handled message.
+   Outbound attachments ride in the outbox file as
+   `attachments: [{"type": "file"|"image"|"video", "path": ...}]`;
+   the bridge sends the text first, then uploads each attachment
+   over REST (images POST `/open-apis/im/v1/images`, files POST
+   `/open-apis/im/v1/files`) and sends it with POST
+   `/open-apis/im/v1/messages`. mp4 video must be sent as msg_type
+   `media`, not `file` (Feishu rejects the latter with 230055).
+   Attachments never go through the SDK; only text does.
 
 2. Hook `feishu-inbox` (`~/hooks/scripts/feishu-inbox.sh`, poll 20s)
    Wakes one agent per unclaimed inbox file. Claims are atomic
@@ -35,7 +52,12 @@ bot, an agent answers, and the answer goes back to Feishu.
    not ask the main agent to message the user in the main chat about a
    routine Feishu reply. If `state/sent/<message_id>.json` already
    exists, the message was already answered: move the inbox file to
-   `state/done/`, remove the lock, and stop.
+   `state/done/`, remove the lock, and stop. When the inbox record has
+   `attachments`, the worker reads the downloaded files under
+   `state/incoming_attachments/<message_id>/` (images directly,
+   video via ffmpeg frame extraction, files by content) and answers
+   about what they show; a reply may itself carry `attachments`
+   (absolute local paths, `type` file/image/video).
 
 4. Health hook `feishu-bridge-health`
    (`~/hooks/scripts/feishu-bridge-health.sh`, poll 10m)
@@ -81,11 +103,12 @@ exposed, then update the file and restart the service.
   with ids `feishu-inbox` and `feishu-bridge-health` (otherwise the
   health hook will wake an agent to restart it).
 - Queue inspection: list `state/inbox/`, `state/outbox/`,
-  `state/failed/` for stuck work.
+  `state/failed/` for stuck work. Downloaded attachments live in
+  `state/incoming_attachments/<message_id>/`.
 
 ## Limits
 
-- Text messages only. No images, files, cards, or reactions yet.
+- Images, files, video, audio and rich text are supported both ways (see part 1). No cards or reactions yet.
 - Group chats need `bot_open_id` in `config.json` and an @mention.
 - The bridge does not verify the sender beyond `allowed_sender_open_ids`
   when that list is set. Keep the list set to the user's open_id once
