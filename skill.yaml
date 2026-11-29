@@ -1,0 +1,5 @@
+name: "feishu-bridge"
+title: "Feishu Bridge Skill"
+description: "Install a Feishu <-> agent bridge so a user can chat with their AI agent from Feishu. Use when the user asks to set up Feishu messaging, connect an agent to Feishu, install the Feishu bridge, or fix a Feishu bot that does not reply."
+category: "Work and knowledge"
+include_in_prompt: false

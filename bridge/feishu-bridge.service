@@ -1,0 +1,22 @@
+[Unit]
+Description=Feishu <-> agent bridge (WebSocket long connection)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+WorkingDirectory=%h/workspace/custom-connectors/custom.feishu
+# The "-" prefix makes proxy.env optional: plain servers without an
+# egress proxy start fine; sandboxes with a proxy get it via
+# bin/ensure-running.sh, which regenerates this file on every run.
+EnvironmentFile=-%h/workspace/custom-connectors/custom.feishu/proxy.env
+ExecStart=%h/workspace/custom-connectors/custom.feishu/.venv/bin/python %h/workspace/custom-connectors/custom.feishu/bin/bridge.py
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=15
+KillMode=control-group
+
+[Install]
+WantedBy=default.target

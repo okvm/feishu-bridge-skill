@@ -1,0 +1,10 @@
+# Secrets and runtime state — never commit.
+credentials.json
+config.json
+proxy.env
+.proxy.env.sha256
+state/
+.venv/
+__pycache__/
+*.pyc
+register-qr.png

@@ -1,0 +1,3 @@
+lark-oapi==1.6.1  # official Feishu SDK
+websockets==17.4  # pinned above lark-oapi declared <14: v13 has no proxy support; v17 reads HTTPS_PROXY/NO_PROXY from env, and lark-oapi only uses connect/recv/send/close
+qrcode[pil]  # render the register_app verification URL as a QR PNG

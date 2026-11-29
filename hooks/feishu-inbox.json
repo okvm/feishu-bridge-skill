@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "id": "feishu-inbox",
+  "enabled": true,
+  "script_path": "~/hooks/scripts/feishu-inbox.sh",
+  "prompt": "一条新的飞书消息已到达。桥把它写入了收件箱文件，唤醒负载里有 inbox_file、lock_dir、message_id、chat_id。只处理这一条消息，按以下步骤做：\n\n1. 读取 inbox_file，拿到消息内容、chat_id、sender_open_id。\n2. 如果 /home/hatch/workspace/custom-connectors/custom.feishu/state/sent/<message_id>.json 已存在，说明已回复过：把 inbox 文件移到 state/done/，删除 lock_dir，结束。\n3. 读取 /home/hatch/workspace/custom-connectors/custom.feishu/state/history/<chat_id>.jsonl 的最后 20 行了解上下文（文件可能不存在）。\n4. 以 Muse（用户的个人助手）的身份，用中文简洁自然地回复，像在聊天软件里聊天一样。需要查资料或操作应用时，先用工具完成，再把结果写成回复。\n5. 把回复写到 /home/hatch/workspace/custom-connectors/custom.feishu/state/outbox/<message_id>.json，内容为 {\"chat_id\": ..., \"text\": ...}，原子写入（先写临时文件再改名）。\n6. 把回复追加到 state/history/<chat_id>.jsonl，格式 {\"ts\": 当前时间戳, \"role\": \"assistant\", \"text\": ...}。\n7. 把 inbox 文件移到 state/done/，删除 lock_dir。\n8. 不要在主聊天里向用户汇报这条飞书回复，回复只发往飞书。如果处理失败，把失败原因写进执行摘要，保留 inbox 文件并删除 lock_dir 以便下次重试。",
+  "poll_interval_secs": 20,
+  "script_timeout_secs": 600,
+  "delivery": {
+    "surface": "main"
+  },
+  "presentation_locale": "zh-CN",
+  "created_at_ms": 1794470124473,
+  "updated_at_ms": 1794470130181
+}
